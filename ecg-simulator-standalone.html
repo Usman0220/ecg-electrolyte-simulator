@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECG Electrolyte Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0c;
+            --card-bg: #16161a;
+            --text-primary: #f0f0f0;
+            --text-secondary: #a0a0a0;
+            --accent-color: #00ff88;
+            --danger-color: #ff4d4d;
+            --warning-color: #ffb86c;
+            --normal-color: #50fa7b;
+            --grid-color: rgba(0, 255, 136, 0.05);
+            --primary-glow: rgba(0, 255, 136, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            gap: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin: 0;
+            background: linear-gradient(90deg, #00ff88, #00d2ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin: 0.5rem 0 0;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1000px;
+            gap: 2rem;
+        }
+
+        .viewer-card {
+            background-color: var(--card-bg);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ecg-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            z-index: 0;
+        }
+
+        .ecg-grid-fine {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-size: 8px 8px;
+            background-image: 
+                linear-gradient(to right, var(--grid-color) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom, var(--grid-color) 0.5px, transparent 0.5px);
+            opacity: 0.5;
+            z-index: 0;
+        }
+
+        .ecg-svg {
+            position: relative;
+            z-index: 1;
+            filter: drop-shadow(0 0 8px var(--primary-glow));
+        }
+
+        .ecg-path {
+            stroke-dasharray: 2000;
+            stroke-dashoffset: 2000;
+            animation: draw 3s linear infinite;
+        }
+
+        @keyframes draw {
+            0% { stroke-dashoffset: 2000; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .controls-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .control-card {
+            background-color: var(--card-bg);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .control-header h3 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+        }
+
+        .icon-text {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .value-display {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .value-display small {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        .slider-wrapper {
+            position: relative;
+            margin: 1.5rem 0;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -7px;
+            box-shadow: 0 0 10px var(--primary-glow);
+            transition: transform 0.1s ease;
+        }
+
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(1.2);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            border: none;
+        }
+
+        input[type=range]::-moz-range-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 10px var(--primary-glow);
+            transition: transform 0.1s ease;
+        }
+
+        input[type=range]:active::-moz-range-thumb {
+            transform: scale(1.2);
+        }
+
+        .normal-highlight {
+            position: absolute;
+            height: 12px;
+            top: -3px;
+            background: rgba(80, 250, 123, 0.3);
+            border-radius: 4px;
+            pointer-events: none;
+        }
+
+        .range-labels {
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .clinical-notes {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .notes-header {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .notes-header strong {
+            margin: 0;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-normal { 
+            color: var(--normal-color); 
+            border: 1px solid var(--normal-color); 
+        }
+
+        .status-warning { 
+            color: var(--warning-color); 
+            border: 1px solid var(--warning-color); 
+        }
+
+        .status-danger { 
+            color: var(--danger-color); 
+            border: 1px solid var(--danger-color); 
+        }
+
+        .alert-card {
+            border: 1px solid var(--danger-color);
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .alert-card h4 {
+            margin: 0;
+            color: var(--danger-color);
+        }
+
+        .alert-card p {
+            margin: 0.25rem 0 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        footer {
+            margin-top: 3rem;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            text-align: center;
+            max-width: 600px;
+            opacity: 0.6;
+        }
+
+        footer p {
+            margin: 0.5rem 0;
+        }
+
+        @media (max-width: 768px) {
+            .controls-container {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .alert-card {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>ECG Electrolyte Simulator</h1>
+            <p>Visualize how electrolyte imbalances morph the cardiac rhythm</p>
+        </header>
+
+        <main class="main-content">
+            <section class="viewer-card">
+                <div class="ecg-grid"></div>
+                <div class="ecg-grid-fine"></div>
+                <svg viewBox="0 0 800 200" class="ecg-svg" width="100%" height="300" preserveAspectRatio="none">
+                    <path 
+                        id="ecgPath"
+                        class="ecg-path"
+                        fill="none" 
+                        stroke="var(--accent-color)" 
+                        stroke-width="2.5" 
+                        stroke-linecap="round" 
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </section>
+
+            <section class="controls-container">
+                <!-- Potassium Control -->
+                <div class="control-card">
+                    <div class="control-header">
+                        <div class="icon-text">
+                            <span style="font-size: 1.3rem;">💧</span>
+                            <h3>Potassium (K<sup>+</sup>)</h3>
+                        </div>
+                        <span id="kBadge" class="status-badge status-normal">
+                            Optimal
+                        </span>
+                    </div>
+                    <div class="value-display"><span id="kValue">4.2</span> <small>mmol/L</small></div>
+                    <div class="slider-wrapper">
+                        <div 
+                            id="kHighlight"
+                            class="normal-highlight" 
+                            style="left: 35%; width: 15%;"
+                        ></div>
+                        <input 
+                            type="range" 
+                            id="kSlider"
+                            min="1.0" 
+                            max="9.0" 
+                            step="0.1" 
+                            value="4.2"
+                        />
+                    </div>
+                    <div class="range-labels">
+                        <span>1.0</span>
+                        <span>Normal Range: 3.5 - 5.0</span>
+                        <span>9.0</span>
+                    </div>
+                    <div class="clinical-notes">
+                        <div class="notes-header" style="color: var(--accent-color);">
+                            <span>⚡</span>
+                            <strong>ECG Findings</strong>
+                        </div>
+                        <div id="kNote">Normal Potassium: Stable P, QRS, and T wave morphology.</div>
+                    </div>
+                </div>
+
+                <!-- Calcium Control -->
+                <div class="control-card">
+                    <div class="control-header">
+                        <div class="icon-text">
+                            <span style="font-size: 1.3rem;">🌡️</span>
+                            <h3>Calcium (Ca<sup>2+</sup>)</h3>
+                        </div>
+                        <span id="caBadge" class="status-badge status-normal">
+                            Optimal
+                        </span>
+                    </div>
+                    <div class="value-display"><span id="caValue">9.5</span> <small>mg/dL</small></div>
+                    <div class="slider-wrapper">
+                        <div 
+                            id="caHighlight"
+                            class="normal-highlight" 
+                            style="left: 35%; width: 20%;"
+                        ></div>
+                        <input 
+                            type="range" 
+                            id="caSlider"
+                            min="5.0" 
+                            max="15.0" 
+                            step="0.1" 
+                            value="9.5"
+                        />
+                    </div>
+                    <div class="range-labels">
+                        <span>5.0</span>
+                        <span>Normal Range: 8.5 - 10.5</span>
+                        <span>15.0</span>
+                    </div>
+                    <div class="clinical-notes">
+                        <div class="notes-header" style="color: #00d2ff;">
+                            <span>ℹ️</span>
+                            <strong>ECG Findings</strong>
+                        </div>
+                        <div id="caNote">Normal Calcium: Normal ST segment duration and QT interval.</div>
+                    </div>
+                </div>
+            </section>
+
+            <div id="alertContainer"></div>
+        </main>
+
+        <footer>
+            <p>
+                <strong>Educational Simulation:</strong> This tool is for educational purposes only and does not provide medical advice or diagnosis. 
+                Electrolyte effects on ECG vary based on patient factors, medications, and clinical context.
+            </p>
+            <p>© 2026 Cardiac Sim Lab • Designed for Medical Education</p>
+        </footer>
+    </div>
+
+    <script>
+        // Constants
+        const NORMAL_K = { min: 3.5, max: 5.0 };
+        const NORMAL_CA = { min: 8.5, max: 10.5 };
+
+        // DOM Elements
+        const kSlider = document.getElementById('kSlider');
+        const caSlider = document.getElementById('caSlider');
+        const ecgPath = document.getElementById('ecgPath');
+        const kValue = document.getElementById('kValue');
+        const caValue = document.getElementById('caValue');
+        const kBadge = document.getElementById('kBadge');
+        const caBadge = document.getElementById('caBadge');
+        const kNote = document.getElementById('kNote');
+        const caNote = document.getElementById('caNote');
+        const alertContainer = document.getElementById('alertContainer');
+
+        // State
+        let state = {
+            potassium: 4.2,
+            calcium: 9.5
+        };
+
+        // Get status based on value and range
+        function getStatus(val, range) {
+            if (val < range.min - 0.5 || val > range.max + 1.0) return 'danger';
+            if (val < range.min || val > range.max) return 'warning';
+            return 'normal';
+        }
+
+        // Generate ECG path based on electrolyte levels
+        function generateECGPath(potassium, calcium) {
+            const k = potassium;
+            const ca = calcium;
+            
+            // Waveform Parameters based on electrolytes
+            const pWaveAmp = Math.max(0, 10 * (1 - Math.max(0, (k - 5.5) / 3)));
+            const qrsWidth = 20 + Math.max(0, (k - 5.5) * 15);
+            const tWaveAmp = 20 + (k - 4.2) * 25;
+            const stLength = 40 + (9.5 - ca) * 15;
+            const uWaveAmp = k < 3.5 ? (3.5 - k) * 10 : 0;
+
+            const baseline = 100;
+            let x = 0;
+            let path = `M 0 ${baseline}`;
+
+            // Helper to add a wave
+            const addWave = (width, amp, type) => {
+                const startX = x;
+                if (type === 'sin') {
+                    const cp1x = startX + width * 0.25;
+                    const cp1y = baseline - amp;
+                    const cp2x = startX + width * 0.75;
+                    const cp2y = baseline - amp;
+                    const endX = startX + width;
+                    path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${endX} ${baseline}`;
+                } else if (type === 'qrs') {
+                    const qX = startX + width * 0.2;
+                    const rX = startX + width * 0.5;
+                    const sX = startX + width * 0.8;
+                    const endX = startX + width;
+                    path += ` L ${qX} ${baseline + 5} L ${rX} ${baseline - 60} L ${sX} ${baseline + 15} L ${endX} ${baseline}`;
+                }
+                x += width;
+            };
+
+            // Draw 3 cycles
+            for (let i = 0; i < 3; i++) {
+                // Isoelectric line
+                path += ` L ${x + 20} ${baseline}`; x += 20;
+                
+                // P Wave
+                addWave(30, pWaveAmp, 'sin');
+                
+                // PR Segment
+                path += ` L ${x + 15} ${baseline}`; x += 15;
+                
+                // QRS Complex
+                addWave(qrsWidth, 60, 'qrs');
+                
+                // ST Segment
+                path += ` L ${x + stLength} ${baseline}`; x += stLength;
+                
+                // T Wave
+                addWave(40, tWaveAmp, 'sin');
+
+                // U Wave
+                if (uWaveAmp > 0) {
+                    path += ` L ${x + 10} ${baseline}`; x += 10;
+                    addWave(25, uWaveAmp, 'sin');
+                }
+                
+                // TP Segment
+                path += ` L ${x + 50} ${baseline}`; x += 50;
+            }
+
+            return path;
+        }
+
+        // Get potassium note
+        function getKNote(k) {
+            if (k > 7.0) return "Severe Hyperkalemia: Peaked T waves, wide QRS, risk of sine wave and arrest.";
+            if (k > 5.5) return "Hyperkalemia: Tall, peaked T waves and widening of the QRS complex.";
+            if (k < 3.0) return "Severe Hypokalemia: Flattened T waves, prominent U waves, ST depression.";
+            if (k < 3.5) return "Hypokalemia: T wave flattening and emergence of U waves.";
+            return "Normal Potassium: Stable P, QRS, and T wave morphology.";
+        }
+
+        // Get calcium note
+        function getCaNote(ca) {
+            if (ca > 12.0) return "Hypercalcemia: Shortened ST segment and shortened QT interval.";
+            if (ca < 7.0) return "Severe Hypocalcemia: Marked prolongation of the ST segment and QT interval.";
+            if (ca < 8.5) return "Hypocalcemia: Prolongation of the ST segment leading to a long QT interval.";
+            return "Normal Calcium: Normal ST segment duration and QT interval.";
+        }
+
+        // Update UI
+        function updateUI() {
+            const k = state.potassium;
+            const ca = state.calcium;
+
+            // Update values
+            kValue.textContent = k.toFixed(1);
+            caValue.textContent = ca.toFixed(1);
+
+            // Update statuses
+            const kStatus = getStatus(k, NORMAL_K);
+            const caStatus = getStatus(ca, NORMAL_CA);
+
+            // Update badges
+            kBadge.className = `status-badge status-${kStatus}`;
+            caBadge.className = `status-badge status-${caStatus}`;
+            kBadge.textContent = kStatus === 'normal' ? 'Optimal' : kStatus === 'warning' ? 'Warning' : 'Critical';
+            caBadge.textContent = caStatus === 'normal' ? 'Optimal' : caStatus === 'warning' ? 'Warning' : 'Critical';
+
+            // Update notes
+            kNote.textContent = getKNote(k);
+            caNote.textContent = getCaNote(ca);
+
+            // Update ECG path
+            ecgPath.setAttribute('d', generateECGPath(k, ca));
+
+            // Update alert
+            if (kStatus === 'danger' || caStatus === 'danger') {
+                alertContainer.innerHTML = `
+                    <div class="control-card alert-card">
+                        <div style="font-size: 1.5rem;">⚠️</div>
+                        <div>
+                            <h4>Clinical Alert: Critical Levels Detected</h4>
+                            <p>Immediate intervention may be required to prevent life-threatening arrhythmias.</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                alertContainer.innerHTML = '';
+            }
+        }
+
+        // Event listeners
+        kSlider.addEventListener('input', (e) => {
+            state.potassium = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        caSlider.addEventListener('input', (e) => {
+            state.calcium = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        // Initial update
+        updateUI();
+    </script>
+</body>
+</html>
